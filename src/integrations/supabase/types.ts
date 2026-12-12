@@ -16,33 +16,34 @@ export type Database = {
     Tables: {
       farm_scores: {
         Row: {
-          components: Json
+          components: NonNullable<Json>
           computed_at: string
-          flags: Json
+          flags: NonNullable<Json>
           id: string
           months_of_records: number
           score: number | null
-          summary: Json
+          summary: NonNullable<Json>
           user_id: string
         }
+        ComputedFields: never
         Insert: {
-          components?: Json
+          components?: NonNullable<Json>
           computed_at?: string
-          flags?: Json
+          flags?: NonNullable<Json>
           id?: string
           months_of_records?: number
           score?: number | null
-          summary?: Json
+          summary?: NonNullable<Json>
           user_id: string
         }
         Update: {
-          components?: Json
+          components?: NonNullable<Json>
           computed_at?: string
-          flags?: Json
+          flags?: NonNullable<Json>
           id?: string
           months_of_records?: number
           score?: number | null
-          summary?: Json
+          summary?: NonNullable<Json>
           user_id?: string
         }
         Relationships: []
@@ -59,6 +60,7 @@ export type Database = {
           type: string
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           amount: number
           category: string
@@ -108,6 +110,7 @@ export type Database = {
           updated_at: string
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           acquisition_date?: string | null
           bird_type?: string
@@ -150,6 +153,7 @@ export type Database = {
           updated_at: string
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           dismissed?: boolean
@@ -180,6 +184,7 @@ export type Database = {
           record_date: string
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           amount_sold?: number
           broken_eggs?: number
@@ -224,6 +229,7 @@ export type Database = {
           id: string
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           display_name?: string | null
@@ -251,6 +257,7 @@ export type Database = {
           user_agent: string | null
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           auth: string
           created_at?: string
@@ -282,6 +289,7 @@ export type Database = {
           slot: string
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           id?: string
           result: string
@@ -312,6 +320,7 @@ export type Database = {
           user_id: string
           view_count: number
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           expires_at: string
@@ -349,6 +358,7 @@ export type Database = {
           updated_at: string
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           current_period_end?: string | null
@@ -387,6 +397,7 @@ export type Database = {
           user_id: string
           vaccine_name: string
         }
+        ComputedFields: never
         Insert: {
           administered?: boolean
           administered_date?: string | null
