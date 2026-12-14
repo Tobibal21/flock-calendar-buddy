@@ -1,6 +1,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import type { Tables } from "@/integrations/supabase/types";
+import { bachsAccessActive } from "@/lib/bachs";
 
 export type Subscriber = Tables<"subscribers">;
 
@@ -25,7 +26,7 @@ export function daysLeft(trialEndsAt: string | null): number {
 /** True when the user may use the app (active plan, or trial not yet expired). */
 export function hasAccess(sub: Subscriber | null): boolean {
   if (!sub) return true; // no row yet — don't lock anyone out
-  if (sub.status === "active") return true;
+  if (sub.status === "active") return sub.payment_provider === "bachs" ? bachsAccessActive(sub.current_period_end) : true;
   if (sub.status === "trialing") {
     return !sub.trial_ends_at || new Date(sub.trial_ends_at).getTime() > Date.now();
   }

@@ -65,6 +65,7 @@ function AccountPage() {
 
   const status = subscription?.status ?? "trialing";
   const active = status === "active";
+  const bachsPaid = subscription?.payment_provider === "bachs";
 
   return (
     <>
@@ -96,7 +97,7 @@ function AccountPage() {
               </div>
             )}
             <div className="flex justify-between">
-              <dt className="text-muted-foreground">{active ? "Renews on" : "Paid through"}</dt>
+              <dt className="text-muted-foreground">{active && !bachsPaid ? "Renews on" : "Paid through"}</dt>
               <dd className="font-medium">{fmt(subscription?.current_period_end ?? null)}</dd>
             </div>
           </dl>
@@ -107,11 +108,12 @@ function AccountPage() {
                 <Link to="/subscribe"><CreditCard className="h-4 w-4" /> Subscribe</Link>
               </Button>
             )}
-            {active && (
+            {active && !bachsPaid && (
               <Button variant="outline" onClick={() => setConfirm(true)} disabled={cancel.isPending}>
                 {cancel.isPending && <Loader2 className="h-4 w-4 animate-spin" />} Cancel subscription
               </Button>
             )}
+            {active && bachsPaid && <p className="text-sm text-muted-foreground">This is a one-time payment. Your access ends on the paid-through date.</p>}
           </div>
         </div>
         <div className="mt-6">

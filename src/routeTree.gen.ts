@@ -22,6 +22,7 @@ import { Route as AuthenticatedFarmScoreRouteImport } from './routes/_authentica
 import { Route as AuthenticatedDashboardRouteImport } from './routes/_authenticated/dashboard'
 import { Route as AuthenticatedAccountRouteImport } from './routes/_authenticated/account'
 import { Route as ApiPublicPaystackWebhookRouteImport } from './routes/api/public/paystack-webhook'
+import { Route as ApiPublicBachsWebhookRouteImport } from './routes/api/public/bachs-webhook'
 import { Route as ApiPublicHooksSendLogRemindersRouteImport } from './routes/api/public/hooks/send-log-reminders'
 
 const LoginRoute = LoginRouteImport.update({
@@ -89,6 +90,11 @@ const ApiPublicPaystackWebhookRoute =
     path: '/api/public/paystack-webhook',
     getParentRoute: () => rootRouteImport,
   } as any)
+const ApiPublicBachsWebhookRoute = ApiPublicBachsWebhookRouteImport.update({
+  id: '/api/public/bachs-webhook',
+  path: '/api/public/bachs-webhook',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiPublicHooksSendLogRemindersRoute =
   ApiPublicHooksSendLogRemindersRouteImport.update({
     id: '/api/public/hooks/send-log-reminders',
@@ -108,6 +114,7 @@ export interface FileRoutesByFullPath {
   '/subscribe': typeof AuthenticatedSubscribeRoute
   '/vaccines': typeof AuthenticatedVaccinesRoute
   '/r/$token': typeof RTokenRoute
+  '/api/public/bachs-webhook': typeof ApiPublicBachsWebhookRoute
   '/api/public/paystack-webhook': typeof ApiPublicPaystackWebhookRoute
   '/api/public/hooks/send-log-reminders': typeof ApiPublicHooksSendLogRemindersRoute
 }
@@ -123,6 +130,7 @@ export interface FileRoutesByTo {
   '/subscribe': typeof AuthenticatedSubscribeRoute
   '/vaccines': typeof AuthenticatedVaccinesRoute
   '/r/$token': typeof RTokenRoute
+  '/api/public/bachs-webhook': typeof ApiPublicBachsWebhookRoute
   '/api/public/paystack-webhook': typeof ApiPublicPaystackWebhookRoute
   '/api/public/hooks/send-log-reminders': typeof ApiPublicHooksSendLogRemindersRoute
 }
@@ -140,6 +148,7 @@ export interface FileRoutesById {
   '/_authenticated/subscribe': typeof AuthenticatedSubscribeRoute
   '/_authenticated/vaccines': typeof AuthenticatedVaccinesRoute
   '/r/$token': typeof RTokenRoute
+  '/api/public/bachs-webhook': typeof ApiPublicBachsWebhookRoute
   '/api/public/paystack-webhook': typeof ApiPublicPaystackWebhookRoute
   '/api/public/hooks/send-log-reminders': typeof ApiPublicHooksSendLogRemindersRoute
 }
@@ -157,6 +166,7 @@ export interface FileRouteTypes {
     | '/subscribe'
     | '/vaccines'
     | '/r/$token'
+    | '/api/public/bachs-webhook'
     | '/api/public/paystack-webhook'
     | '/api/public/hooks/send-log-reminders'
   fileRoutesByTo: FileRoutesByTo
@@ -172,6 +182,7 @@ export interface FileRouteTypes {
     | '/subscribe'
     | '/vaccines'
     | '/r/$token'
+    | '/api/public/bachs-webhook'
     | '/api/public/paystack-webhook'
     | '/api/public/hooks/send-log-reminders'
   id:
@@ -188,6 +199,7 @@ export interface FileRouteTypes {
     | '/_authenticated/subscribe'
     | '/_authenticated/vaccines'
     | '/r/$token'
+    | '/api/public/bachs-webhook'
     | '/api/public/paystack-webhook'
     | '/api/public/hooks/send-log-reminders'
   fileRoutesById: FileRoutesById
@@ -197,6 +209,7 @@ export interface RootRouteChildren {
   AuthenticatedRoute: typeof AuthenticatedRouteWithChildren
   LoginRoute: typeof LoginRoute
   RTokenRoute: typeof RTokenRoute
+  ApiPublicBachsWebhookRoute: typeof ApiPublicBachsWebhookRoute
   ApiPublicPaystackWebhookRoute: typeof ApiPublicPaystackWebhookRoute
   ApiPublicHooksSendLogRemindersRoute: typeof ApiPublicHooksSendLogRemindersRoute
 }
@@ -294,6 +307,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiPublicPaystackWebhookRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/public/bachs-webhook': {
+      id: '/api/public/bachs-webhook'
+      path: '/api/public/bachs-webhook'
+      fullPath: '/api/public/bachs-webhook'
+      preLoaderRoute: typeof ApiPublicBachsWebhookRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/public/hooks/send-log-reminders': {
       id: '/api/public/hooks/send-log-reminders'
       path: '/api/public/hooks/send-log-reminders'
@@ -335,6 +355,7 @@ const rootRouteChildren: RootRouteChildren = {
   AuthenticatedRoute: AuthenticatedRouteWithChildren,
   LoginRoute: LoginRoute,
   RTokenRoute: RTokenRoute,
+  ApiPublicBachsWebhookRoute: ApiPublicBachsWebhookRoute,
   ApiPublicPaystackWebhookRoute: ApiPublicPaystackWebhookRoute,
   ApiPublicHooksSendLogRemindersRoute: ApiPublicHooksSendLogRemindersRoute,
 }

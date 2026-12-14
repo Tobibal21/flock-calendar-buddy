@@ -99,6 +99,10 @@ export const paystackInitialize = createServerFn({ method: "POST" })
     const email = (context.claims as { email?: string }).email;
     if (!email) throw new Error("No email on your account — cannot start checkout.");
 
+    // The existing Paystack checkout stays unchanged after this provider guard.
+    const { reservePaystackCheckout } = await import("./bachs.server");
+    await reservePaystackCheckout(context.userId);
+
     const headers = {
       Authorization: `Bearer ${secret}`,
       "Content-Type": "application/json",

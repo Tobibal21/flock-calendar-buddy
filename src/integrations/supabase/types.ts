@@ -14,6 +14,182 @@ export type Database = {
   }
   public: {
     Tables: {
+      bachs_access: {
+        Row: {
+          paid_through: string
+          updated_at: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          paid_through: string
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          paid_through?: string
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "bachs_access_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: true
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      bachs_checkouts: {
+        Row: {
+          checkout_id: string | null
+          checkout_url: string | null
+          created_at: string
+          expires_at: string
+          id: string
+          request_body: NonNullable<Json>
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          checkout_id?: string | null
+          checkout_url?: string | null
+          created_at?: string
+          expires_at: string
+          id: string
+          request_body: NonNullable<Json>
+          user_id: string
+        }
+        Update: {
+          checkout_id?: string | null
+          checkout_url?: string | null
+          created_at?: string
+          expires_at?: string
+          id?: string
+          request_body?: NonNullable<Json>
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "bachs_checkouts_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      bachs_events: {
+        Row: {
+          attempts: number
+          checkout_id: string | null
+          event_id: string
+          event_type: string
+          payment_id: string | null
+          processed_at: string | null
+          received_at: string
+          result: string | null
+          status: string
+        }
+        ComputedFields: never
+        Insert: {
+          attempts?: number
+          checkout_id?: string | null
+          event_id: string
+          event_type: string
+          payment_id?: string | null
+          processed_at?: string | null
+          received_at?: string
+          result?: string | null
+          status?: string
+        }
+        Update: {
+          attempts?: number
+          checkout_id?: string | null
+          event_id?: string
+          event_type?: string
+          payment_id?: string | null
+          processed_at?: string | null
+          received_at?: string
+          result?: string | null
+          status?: string
+        }
+        Relationships: []
+      }
+      bachs_payments: {
+        Row: {
+          checkout_id: string
+          created_at: string
+          event_id: string
+          paid_through: string
+          payment_id: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          checkout_id: string
+          created_at?: string
+          event_id: string
+          paid_through: string
+          payment_id: string
+          user_id: string
+        }
+        Update: {
+          checkout_id?: string
+          created_at?: string
+          event_id?: string
+          paid_through?: string
+          payment_id?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "bachs_payments_event_id_fkey"
+            columns: ["event_id"]
+            isOneToOne: false
+            referencedRelation: "bachs_events"
+            referencedColumns: ["event_id"]
+          },
+          {
+            foreignKeyName: "bachs_payments_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      billing_checkout_locks: {
+        Row: {
+          attempt_id: string
+          expires_at: string
+          provider: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          attempt_id: string
+          expires_at: string
+          provider: string
+          user_id: string
+        }
+        Update: {
+          attempt_id?: string
+          expires_at?: string
+          provider?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "billing_checkout_locks_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: true
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       farm_scores: {
         Row: {
           components: NonNullable<Json>
@@ -350,6 +526,7 @@ export type Database = {
           created_at: string
           current_period_end: string | null
           id: string
+          payment_provider: string | null
           paystack_customer_code: string | null
           paystack_email_token: string | null
           paystack_subscription_code: string | null
@@ -363,6 +540,7 @@ export type Database = {
           created_at?: string
           current_period_end?: string | null
           id?: string
+          payment_provider?: string | null
           paystack_customer_code?: string | null
           paystack_email_token?: string | null
           paystack_subscription_code?: string | null
@@ -375,6 +553,7 @@ export type Database = {
           created_at?: string
           current_period_end?: string | null
           id?: string
+          payment_provider?: string | null
           paystack_customer_code?: string | null
           paystack_email_token?: string | null
           paystack_subscription_code?: string | null
@@ -435,6 +614,15 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
+      apply_bachs_payment: {
+        Args: {
+          p_checkout_id: string
+          p_event_id: string
+          p_payment_id: string
+          p_user_id: string
+        }
+        Returns: string
+      }
       compute_farm_score: { Args: { p_user_id: string }; Returns: Json }
       get_shared_report: { Args: { p_token: string }; Returns: Json }
       reminder_recipients: {
@@ -442,6 +630,10 @@ export type Database = {
         Returns: {
           user_id: string
         }[]
+      }
+      reserve_billing_checkout: {
+        Args: { p_attempt_id: string; p_provider: string; p_user_id: string }
+        Returns: undefined
       }
     }
     Enums: {

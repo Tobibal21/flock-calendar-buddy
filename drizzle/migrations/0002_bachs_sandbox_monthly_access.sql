@@ -1,0 +1,58 @@
+ALTER TABLE public.subscribers ADD COLUMN payment_provider text DEFAULT 'paystack' CHECK (payment_provider IN ('paystack','bachs'));
+CREATE TABLE public.billing_checkout_locks (user_id uuid PRIMARY KEY REFERENCES public.profiles(id) ON DELETE CASCADE, provider text NOT NULL CHECK(provider IN ('paystack','bachs')), attempt_id uuid NOT NULL, expires_at timestamptz NOT NULL);
+CREATE TABLE public.bachs_checkouts (id uuid PRIMARY KEY, user_id uuid NOT NULL REFERENCES public.profiles(id) ON DELETE CASCADE, request_body jsonb NOT NULL, checkout_id text UNIQUE, checkout_url text, expires_at timestamptz NOT NULL, created_at timestamptz NOT NULL DEFAULT now());
+CREATE INDEX bachs_checkouts_user_idx ON public.bachs_checkouts(user_id,created_at DESC);
+CREATE TABLE public.bachs_access (user_id uuid PRIMARY KEY REFERENCES public.profiles(id) ON DELETE CASCADE, paid_through timestamptz NOT NULL, updated_at timestamptz NOT NULL DEFAULT now());
+CREATE TABLE public.bachs_events (event_id text PRIMARY KEY, event_type text NOT NULL, payment_id text, checkout_id text, status text NOT NULL DEFAULT 'received' CHECK(status IN ('received','processed','ignored','failed')), result text, attempts integer NOT NULL DEFAULT 0, received_at timestamptz NOT NULL DEFAULT now(), processed_at timestamptz);
+CREATE TABLE public.bachs_payments (payment_id text PRIMARY KEY, checkout_id text NOT NULL UNIQUE, user_id uuid NOT NULL REFERENCES public.profiles(id) ON DELETE CASCADE, event_id text NOT NULL REFERENCES public.bachs_events(event_id), paid_through timestamptz NOT NULL, created_at timestamptz NOT NULL DEFAULT now());
+CREATE INDEX bachs_payments_user_idx ON public.bachs_payments(user_id);
+CREATE INDEX bachs_payments_event_idx ON public.bachs_payments(event_id);
+GRANT ALL ON public.billing_checkout_locks,public.bachs_checkouts,public.bachs_access,public.bachs_events,public.bachs_payments TO service_role;
+REVOKE ALL ON public.billing_checkout_locks,public.bachs_checkouts,public.bachs_events,public.bachs_payments FROM anon,authenticated;
+GRANT SELECT ON public.bachs_access TO authenticated;
+ALTER TABLE public.billing_checkout_locks ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.bachs_checkouts ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.bachs_access ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.bachs_events ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.bachs_payments ENABLE ROW LEVEL SECURITY;
+CREATE POLICY bachs_access_owner ON public.bachs_access FOR SELECT TO authenticated USING(auth.uid()=user_id);
+CREATE FUNCTION public.reserve_billing_checkout(p_user_id uuid,p_provider text,p_attempt_id uuid) RETURNS void LANGUAGE plpgsql SECURITY DEFINER SET search_path=public AS $$
+DECLARE s public.subscribers; l public.billing_checkout_locks;
+BEGIN
+IF p_provider NOT IN ('bachs','paystack') THEN RAISE EXCEPTION 'Invalid provider'; END IF;
+SELECT * INTO s FROM public.subscribers WHERE user_id=p_user_id FOR UPDATE;
+IF NOT FOUND THEN RAISE EXCEPTION 'Account billing record missing'; END IF;
+IF p_provider='bachs' AND coalesce(s.payment_provider,'paystack')='paystack' AND ((s.status='active' AND (s.current_period_end IS NULL OR s.current_period_end>now())) OR (s.paystack_subscription_code IS NOT NULL AND s.status<>'canceled')) THEN RAISE EXCEPTION 'Finish or cancel your Paystack subscription before using Bachs'; END IF;
+IF p_provider='paystack' AND EXISTS(SELECT 1 FROM public.bachs_access WHERE user_id=p_user_id AND paid_through>now()) THEN RAISE EXCEPTION 'Your Bachs access is still active. Pay again with Bachs or wait until it ends'; END IF;
+SELECT * INTO l FROM public.billing_checkout_locks WHERE user_id=p_user_id;
+IF FOUND AND l.expires_at>now() AND (l.provider<>p_provider OR (p_provider='bachs' AND l.attempt_id<>p_attempt_id)) THEN RAISE EXCEPTION 'Another checkout is still open. Complete it or wait until it expires'; END IF;
+INSERT INTO public.billing_checkout_locks VALUES(p_user_id,p_provider,p_attempt_id,now()+interval '65 minutes') ON CONFLICT(user_id) DO UPDATE SET provider=excluded.provider,attempt_id=excluded.attempt_id,expires_at=excluded.expires_at;
+END $$;
+REVOKE ALL ON FUNCTION public.reserve_billing_checkout(uuid,text,uuid) FROM PUBLIC,anon,authenticated;
+GRANT EXECUTE ON FUNCTION public.reserve_billing_checkout(uuid,text,uuid) TO service_role;
+CREATE FUNCTION public.apply_bachs_payment(p_event_id text,p_user_id uuid,p_checkout_id text,p_payment_id text) RETURNS text LANGUAGE plpgsql SECURITY DEFINER SET search_path=public AS $$
+DECLARE s public.subscribers; e public.bachs_events; c public.bachs_checkouts; paid_end timestamptz;
+BEGIN
+SELECT * INTO e FROM public.bachs_events WHERE event_id=p_event_id FOR UPDATE;
+IF NOT FOUND THEN RAISE EXCEPTION 'Event missing'; END IF;
+IF e.status IN ('processed','ignored') THEN RETURN e.status; END IF;
+SELECT * INTO s FROM public.subscribers WHERE user_id=p_user_id FOR UPDATE;
+IF NOT FOUND THEN RAISE EXCEPTION 'Account billing record missing'; END IF;
+IF EXISTS(SELECT 1 FROM public.bachs_payments WHERE payment_id=p_payment_id OR checkout_id=p_checkout_id) THEN UPDATE public.bachs_events SET status='ignored',result='duplicate payment',processed_at=now() WHERE event_id=p_event_id; RETURN 'ignored'; END IF;
+SELECT * INTO c FROM public.bachs_checkouts WHERE checkout_id=p_checkout_id AND user_id=p_user_id FOR UPDATE;
+IF NOT FOUND THEN RAISE EXCEPTION 'Checkout ownership could not be verified'; END IF;
+IF coalesce(s.payment_provider,'paystack')='paystack' AND ((s.status='active' AND (s.current_period_end IS NULL OR s.current_period_end>now())) OR (s.paystack_subscription_code IS NOT NULL AND s.status<>'canceled')) THEN RAISE EXCEPTION 'Paystack provider conflict'; END IF;
+SELECT greatest(now(),paid_through,coalesce(s.current_period_end,now())) INTO paid_end FROM public.bachs_access WHERE user_id=p_user_id;
+IF NOT FOUND THEN paid_end:=greatest(now(),s.current_period_end); END IF;
+paid_end:=((paid_end AT TIME ZONE 'UTC')+interval '1 month') AT TIME ZONE 'UTC';
+INSERT INTO public.bachs_payments(payment_id,checkout_id,user_id,event_id,paid_through) VALUES(p_payment_id,p_checkout_id,p_user_id,p_event_id,paid_end);
+INSERT INTO public.bachs_access(user_id,paid_through) VALUES(p_user_id,paid_end) ON CONFLICT(user_id) DO UPDATE SET paid_through=excluded.paid_through,updated_at=now();
+UPDATE public.subscribers SET status='active',payment_provider='bachs',current_period_end=paid_end WHERE user_id=p_user_id;
+UPDATE public.bachs_events SET status='processed',result='one month granted',processed_at=now() WHERE event_id=p_event_id;
+DELETE FROM public.billing_checkout_locks WHERE user_id=p_user_id AND provider='bachs' AND attempt_id=c.id;
+RETURN 'processed';
+END $$;
+REVOKE ALL ON FUNCTION public.apply_bachs_payment(text,uuid,text,text) FROM PUBLIC,anon,authenticated;
+GRANT EXECUTE ON FUNCTION public.apply_bachs_payment(text,uuid,text,text) TO service_role;
+CREATE EXTENSION IF NOT EXISTS pg_cron;
+SELECT cron.schedule('expire-bachs-monthly-access','0 * * * *',$job$UPDATE public.subscribers SET status='canceled' WHERE payment_provider='bachs' AND status='active' AND current_period_end<=now();$job$);

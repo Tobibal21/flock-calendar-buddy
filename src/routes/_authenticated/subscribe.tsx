@@ -8,13 +8,16 @@ import { PageHeader } from "@/components/PageHeader";
 import { Button } from "@/components/ui/button";
 import { paystackInitialize, paystackVerifyReference } from "@/lib/paystack.functions";
 import { fetchSubscriber, useSubscription } from "@/hooks/useSubscription";
+import { BachsPayment } from "@/components/BachsPayment";
 
-type Search = { trxref?: string; reference?: string };
+type Search = { trxref?: string; reference?: string; source?: string; checkout_id?: string };
 
 export const Route = createFileRoute("/_authenticated/subscribe")({
   validateSearch: (search: Record<string, unknown>): Search => ({
     trxref: typeof search.trxref === "string" ? search.trxref : undefined,
     reference: typeof search.reference === "string" ? search.reference : undefined,
+    source: typeof search.source === "string" ? search.source : undefined,
+    checkout_id: typeof search.checkout_id === "string" ? search.checkout_id : undefined,
   }),
   head: () => ({
     meta: [
@@ -38,7 +41,7 @@ const BENEFITS = [
 ];
 
 function SubscribePage() {
-  const { trxref, reference } = Route.useSearch();
+  const { trxref, reference, source, checkout_id } = Route.useSearch();
   const navigate = useNavigate();
   const qc = useQueryClient();
   const { subscription, trialDaysLeft, isLoading } = useSubscription();
@@ -151,6 +154,7 @@ function SubscribePage() {
               <p className="mt-3 text-center text-xs text-muted-foreground">
                 Secure payment by Paystack · cancel anytime from your account page
               </p>
+              <BachsPayment source={source} checkoutId={checkout_id} />
             </>
           )}
         </div>
