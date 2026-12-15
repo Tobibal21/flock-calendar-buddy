@@ -22,6 +22,20 @@
       "when": 1797232999390,
       "tag": "0002_bachs_sandbox_monthly_access",
       "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "7",
+      "when": 1797319234723,
+      "tag": "0003_protect_bachs_paid_access",
+      "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "7",
+      "when": 1797319383323,
+      "tag": "0004_repair_missing_checkout_profile",
+      "breakpoints": true
     }
   ]
 }

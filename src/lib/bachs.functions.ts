@@ -39,7 +39,8 @@ export const bachsCreateCheckout = createServerFn({ method: "POST" })
     if (!requestBody) {
       // Reject recurring or differently-priced catalog products before checkout.
       const productResponse = await fetch(`${baseUrl}/v1/products/${BACHS_PRODUCT_ID}`, { headers: { Authorization: `Bearer ${key}` }, signal: AbortSignal.timeout(8000) });
-      const product = z.object({ name: z.literal("Flock Keeper Monthly"), status: z.literal("active"), billing_cycle: z.null().optional(), price: z.object({ currency: z.literal("NGN"), amount: z.string().refine((v) => Number(v) === 1000) }) }).safeParse(await productResponse.json());
+      if (!productResponse.ok) throw new Error("Bachs could not verify the sandbox product. Check that your sandbox API key can read this product.");
+      const product = z.object({ name: z.literal("Flock Keeper Monthly"), status: z.literal("active"), billing_cycle: z.null().optional(), price: z.object({ currency: z.literal("NGN"), amount: z.string().refine((v) => Number(v) === 1000) }) }).safeParse(await productResponse.json().catch(() => null));
       if (!productResponse.ok || !product.success) throw new Error("The Bachs sandbox product must be a one-time Flock Keeper Monthly product priced at ₦1,000 NGN.");
       const { data: profile } = await context.supabase.from("profiles").select("display_name").eq("id", context.userId).maybeSingle();
       const email = context.claims.email;
@@ -56,8 +57,11 @@ export const bachsCreateCheckout = createServerFn({ method: "POST" })
       if (error) throw new Error("Could not save your checkout. Please retry.");
     }
     const response = await fetch(`${baseUrl}/v1/checkout-sessions`, { method: "POST", headers: { Authorization: `Bearer ${key}`, "Content-Type": "application/json", "Idempotency-Key": `flockkeeper_${data.attemptId}` }, body: JSON.stringify(requestBody), signal: AbortSignal.timeout(8000) });
-    const result = z.object({ checkout_id: z.string(), checkout_url: z.string().url(), expires_at: z.string().datetime({ offset: true }) }).safeParse(await response.json());
-    if (!response.ok || !result.success) throw new Error("Bachs could not start checkout. Retry this payment, not a new one.");
+    const result = z.object({ checkout_id: z.string(), checkout_url: z.string().url(), expires_at: z.string().datetime({ offset: true }) }).safeParse(await response.json().catch(() => null));
+    if (!response.ok || !result.success) {
+      console.error("[bachs-checkout] provider refused checkout", { status: response.status, validResponse: result.success });
+      throw new Error("Bachs could not start checkout. Retry this payment, not a new one.");
+    }
     const checkoutUrl = new URL(result.data.checkout_url);
     if (checkoutUrl.protocol !== "https:" || !(checkoutUrl.hostname === "bachs.io" || checkoutUrl.hostname.endsWith(".bachs.io"))) throw new Error("Bachs returned an unexpected checkout address.");
     const { error } = await supabaseAdmin.from("bachs_checkouts").update({ checkout_id: result.data.checkout_id, checkout_url: result.data.checkout_url, expires_at: result.data.expires_at }).eq("id", data.attemptId).eq("user_id", context.userId);

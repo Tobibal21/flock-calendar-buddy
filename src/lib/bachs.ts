@@ -1,6 +1,6 @@
 import { z } from "zod";
 
-export const BACHS_PRODUCT_ID = "prod_7214ef87fdb34d449289";
+export const BACHS_PRODUCT_ID = "prod_c63ba3e21c1e4e549217";
 export const BACHS_AMOUNT = "1000.00";
 export const BACHS_SANDBOX_URL = "https://sandbox-api.bachs.io";
 export const bachsEventSchema = z.object({
