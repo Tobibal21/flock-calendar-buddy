@@ -1,10 +1,15 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { bachsEventSchema, bachsPaymentSchema } from "@/lib/bachs";
+import { bachsEventSchema, createBachsPaymentSchema } from "@/lib/bachs";
 
 export const Route = createFileRoute("/api/public/bachs-webhook")({
   server: { handlers: { POST: async ({ request }) => {
-    const { bachsEnabled, verifyBachsSignature } = await import("@/lib/bachs.server");
-    if (!bachsEnabled()) return new Response("Not enabled", { status: 503 });
+    const { bachsConfig, verifyBachsSignature } = await import("@/lib/bachs.server");
+    let productId: string;
+    try {
+      productId = bachsConfig().productId;
+    } catch {
+      return new Response("Not configured", { status: 503 });
+    }
     const secret = process.env["BACHS_WEBHOOK_SECRET"];
     if (!secret) return new Response("Not configured", { status: 503 });
     const raw = new Uint8Array(await request.arrayBuffer());
@@ -28,7 +33,7 @@ export const Route = createFileRoute("/api/public/bachs-webhook")({
       const { error } = await supabaseAdmin.from("bachs_events").update({ status: "ignored", result: "not a successful collection", processed_at: new Date().toISOString() }).eq("event_id", id);
       return new Response(error ? "Please retry" : "ok", { status: error ? 500 : 200 });
     }
-    const payment = bachsPaymentSchema.safeParse(data);
+    const payment = createBachsPaymentSchema(productId).safeParse(data);
     if (!payment.success) {
       const { error } = await supabaseAdmin.from("bachs_events").update({ status: "ignored", result: "payment does not match the NGN monthly product", processed_at: new Date().toISOString() }).eq("event_id", id);
       return new Response(error ? "Please retry" : "ok", { status: error ? 500 : 200 });

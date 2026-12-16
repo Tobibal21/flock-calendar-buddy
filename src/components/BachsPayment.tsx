@@ -39,9 +39,10 @@ export function BachsPayment({ source, checkoutId }: { source?: string; checkout
   const checkout = useMutation({
     mutationFn: createCheckout,
     onSuccess: (result) => { window.location.href = result.checkoutUrl; },
-    onError: (error: Error) => toast.error(error.message || "Could not start sandbox checkout."),
+    onError: (error: Error) => toast.error(error.message || "Could not start checkout."),
   });
   if (!status.data?.enabled) return null;
+  const sandbox = status.data.environment === "sandbox";
   const paystackConflict = subscription?.payment_provider !== "bachs" && (
     subscription?.status === "active" || (Boolean(subscription?.paystack_subscription_code) && subscription?.status !== "canceled")
   );
@@ -51,9 +52,9 @@ export function BachsPayment({ source, checkoutId }: { source?: string; checkout
     checkout.mutate({ data: { attemptId: id } });
   };
   return (
-    <section className="mt-6 border-t border-border pt-5" aria-label="Bachs sandbox payment">
+    <section className="mt-6 border-t border-border pt-5" aria-label={`Bachs ${sandbox ? "sandbox " : ""}payment`}>
       <p className="text-sm font-semibold">Flock Keeper Monthly · ₦1,000</p>
-      <p className="mt-1 text-xs text-muted-foreground">Sandbox test only. One payment adds one month. No automatic renewal.</p>
+      <p className="mt-1 text-xs text-muted-foreground">{sandbox ? "Sandbox test only. " : ""}One payment adds one month. No automatic renewal.</p>
       {source === "bachs" && !status.data.confirmed ? (
         <div className="mt-3" role="status">
           <p className="text-sm">{polling ? "Confirming your payment..." : "Your payment is not confirmed yet. Check again shortly."}</p>
@@ -62,7 +63,7 @@ export function BachsPayment({ source, checkoutId }: { source?: string; checkout
         </div>
       ) : (
         <Button variant="outline" className="mt-3 w-full" onClick={start} disabled={checkout.isPending || paystackConflict}>
-          {checkout.isPending && <Loader2 className="h-4 w-4 animate-spin" />} Pay with Bachs (test)
+          {checkout.isPending && <Loader2 className="h-4 w-4 animate-spin" />} Pay with Bachs{sandbox ? " (test)" : ""}
         </Button>
       )}
       {paystackConflict && <p className="mt-2 text-xs text-muted-foreground">Your Paystack subscription must end before you can pay with Bachs.</p>}

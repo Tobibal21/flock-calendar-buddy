@@ -4,8 +4,8 @@ import { mkdtempSync, readFileSync, realpathSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { createHmac } from 'node:crypto';
-import { BACHS_PRODUCT_ID, bachsPaymentSchema, bachsAccessActive } from '../src/lib/bachs';
-import { verifyBachsSignature } from '../src/lib/bachs.server';
+import { BACHS_DEFAULT_PRODUCT_ID, BACHS_LIVE_URL, BACHS_SANDBOX_URL, createBachsPaymentSchema, bachsAccessActive } from '../src/lib/bachs';
+import { bachsConfig, bachsEnabled, verifyBachsSignature } from '../src/lib/bachs.server';
 
 const id = '00000000-0000-4000-8000-000000000001';
 let dir: string;
@@ -62,11 +62,36 @@ describe('Bachs payment rules against the real PostgreSQL functions', () => {
   });
   it('blocks Paystack checkout during paid Bachs access', () => { paid(); expect(() => sql(`SELECT reserve_billing_checkout('${id}','paystack',gen_random_uuid())`)).toThrow(); });
 });
-it('accepts the replacement NGN product and rejects another product or underpayment', () => {
-  const payment = { checkout_id:'chk_test',status:'SUCCEEDED',amount:'1000.00',currency:'NGN',product_cart:[{product_id:'prod_c63ba3e21c1e4e549217',quantity:1}],metadata:{user_id:id} };
-  expect(BACHS_PRODUCT_ID).toBe('prod_c63ba3e21c1e4e549217'); expect(bachsPaymentSchema.safeParse(payment).success).toBe(true);
-  expect(bachsPaymentSchema.safeParse({...payment,product_cart:[{product_id:'prod_retired',quantity:1}]}).success).toBe(false);
-  expect(bachsPaymentSchema.safeParse({...payment,amount:'999.99'}).success).toBe(false);
+describe('Bachs live and sandbox configuration', () => {
+  const sandbox = { BACHS_ENABLED:'true', BACHS_API_KEY:'sk_sandbox_test', BACHS_BASE_URL:BACHS_SANDBOX_URL };
+  it('accepts a live key only with the live API and uses the configured product', () => {
+    expect(bachsConfig({ BACHS_ENABLED:'true', BACHS_API_KEY:'sk_live_test', BACHS_BASE_URL:BACHS_LIVE_URL, BACHS_PRODUCT_ID:'prod_live_test' })).toMatchObject({ environment:'live', productId:'prod_live_test' });
+  });
+  it('accepts a sandbox key only with the sandbox API and falls back to the sandbox product', () => {
+    expect(bachsConfig(sandbox)).toMatchObject({ environment:'sandbox', productId:BACHS_DEFAULT_PRODUCT_ID });
+  });
+  it('rejects live and sandbox key/URL mismatches clearly', () => {
+    expect(() => bachsConfig({ ...sandbox, BACHS_API_KEY:'sk_live_test' })).toThrow('sandbox API address requires an sk_sandbox_ key');
+    expect(() => bachsConfig({ BACHS_ENABLED:'true', BACHS_API_KEY:'sk_sandbox_test', BACHS_BASE_URL:BACHS_LIVE_URL })).toThrow('live API address requires an sk_live_ key');
+  });
+  it('requires an exact true switch and honors the sandbox fallback', () => {
+    expect(bachsEnabled({ BACHS_ENABLED:'true' })).toBe(true);
+    expect(bachsEnabled({ BACHS_SANDBOX_ENABLED:'true' })).toBe(true);
+    expect(bachsEnabled({ BACHS_ENABLED:'TRUE' })).toBe(false);
+    expect(bachsEnabled({})).toBe(false);
+  });
+});
+describe('Bachs product and fee-inclusive payment validation', () => {
+  const payment = { checkout_id:'chk_test',status:'SUCCEEDED',amount:'1000.00',currency:'NGN',product_cart:[{product_id:BACHS_DEFAULT_PRODUCT_ID,quantity:1}],metadata:{user_id:id} };
+  it('accepts the selected product and rejects another product', () => {
+    expect(createBachsPaymentSchema().safeParse(payment).success).toBe(true);
+    expect(createBachsPaymentSchema().safeParse({...payment,product_cart:[{product_id:'prod_retired',quantity:1}]}).success).toBe(false);
+    expect(createBachsPaymentSchema('prod_live_test').safeParse({...payment,product_cart:[{product_id:'prod_live_test',quantity:1}]}).success).toBe(true);
+  });
+  it('accepts a customer fee on top of ₦1,000 and rejects underpayment', () => {
+    expect(createBachsPaymentSchema().safeParse({...payment,amount:'1032.50'}).success).toBe(true);
+    expect(createBachsPaymentSchema().safeParse({...payment,amount:'999.99'}).success).toBe(false);
+  });
 });
 it('requires an unexpired paid-through date', () => { expect(bachsAccessActive('2099-01-01Z',Date.parse('2099-01-01Z'))).toBe(false); expect(bachsAccessActive('2099-01-02Z',Date.parse('2099-01-01Z'))).toBe(true); });
 it('verifies raw signatures, rotation and freshness', async () => {

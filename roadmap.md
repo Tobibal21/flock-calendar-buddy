@@ -1,3 +1,2 @@
 # Current work
-- Publish the saved Bachs product update and access protections.
-- Full provider payment and real duplicate webhook check await a sandbox payment on the published site; localhost callback URLs are refused by Bachs.
+- Live Bachs activation waits for David to set the live product, API and webhook secrets, then explicitly enable BACHS_ENABLED. This update does not enable live payments.

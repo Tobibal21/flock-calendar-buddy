@@ -1,18 +1,31 @@
-import { BACHS_SANDBOX_URL } from "./bachs";
+import { BACHS_DEFAULT_PRODUCT_ID, BACHS_LIVE_URL, BACHS_SANDBOX_URL } from "./bachs";
 
-export function bachsEnabled() {
-  return process.env["BACHS_SANDBOX_ENABLED"] === "true";
+type BachsEnvironmentVariables = Record<string, string | undefined>;
+
+export function bachsEnabled(env: BachsEnvironmentVariables = process.env) {
+  return env["BACHS_ENABLED"] === "true" || env["BACHS_SANDBOX_ENABLED"] === "true";
 }
 
-export function bachsConfig() {
-  if (!bachsEnabled()) throw new Error("Bachs sandbox payments are not enabled.");
-  const key = process.env["BACHS_API_KEY"];
-  const baseUrl = process.env["BACHS_BASE_URL"]?.replace(/\/$/, "");
-  if (!key || baseUrl !== BACHS_SANDBOX_URL) {
-    throw new Error("Bachs sandbox payments are not configured yet.");
+export function bachsConfig(env: BachsEnvironmentVariables = process.env) {
+  if (!bachsEnabled(env)) throw new Error("Bachs payments are not enabled.");
+  const key = env["BACHS_API_KEY"];
+  const baseUrl = env["BACHS_BASE_URL"]?.replace(/\/$/, "");
+  if (!key || !baseUrl) throw new Error("Bachs payments are not configured. Set BACHS_API_KEY and BACHS_BASE_URL.");
+  if (baseUrl !== BACHS_SANDBOX_URL && baseUrl !== BACHS_LIVE_URL) {
+    throw new Error(`BACHS_BASE_URL must be ${BACHS_SANDBOX_URL} or ${BACHS_LIVE_URL}.`);
   }
-  if (!key.startsWith("sk_sandbox_")) throw new Error("A Bachs sandbox key is required.");
-  return { key, baseUrl };
+  if (baseUrl === BACHS_SANDBOX_URL && !key.startsWith("sk_sandbox_")) {
+    throw new Error("Bachs configuration mismatch: the sandbox API address requires an sk_sandbox_ key.");
+  }
+  if (baseUrl === BACHS_LIVE_URL && !key.startsWith("sk_live_")) {
+    throw new Error("Bachs configuration mismatch: the live API address requires an sk_live_ key.");
+  }
+  return {
+    key,
+    baseUrl,
+    environment: baseUrl === BACHS_LIVE_URL ? "live" as const : "sandbox" as const,
+    productId: env["BACHS_PRODUCT_ID"]?.trim() || BACHS_DEFAULT_PRODUCT_ID,
+  };
 }
 
 // Verify raw bytes, including every v1 signature supplied during rotation.
